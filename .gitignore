@@ -1,0 +1,24 @@
+# Environments
+.venv/
+env/
+venv/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Env files and local config
+config/.env
+.env
+
+# Tools
+.ruff_cache/
+.pytest_cache/
+*.coverage
+coverage.xml
+
+# OS
+.DS_Store

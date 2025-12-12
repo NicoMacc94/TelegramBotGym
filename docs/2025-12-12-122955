@@ -1,0 +1,13 @@
+Azioni eseguite:
+- Verificato pip installato (pip 24.0 con Python 3.12).
+- Aggiunto log funzionalità per setup in docs/2025-12-12-12-29-setup.
+- Creato config/.env.example con placeholder per token bot, URL Apps Script, chiave, sheet ID e tab.
+- Creato requirements.txt con python-telegram-bot, python-dotenv, requests.
+- Documentato snippet Apps Script e passi di deploy in docs/apps_script_webapp.md.
+
+Da fare / prossimi passi:
+- Ottenere token BotFather e inserirlo in .env.
+- Generare una chiave segreta (APP_SCRIPT_KEY) e aggiornarla sia in Apps Script sia in .env.
+- Deploy Apps Script Web App (Anyone with link, execute as Me) e copiare l’URL in .env.
+- Implementare il bot (long polling) che valida input e invia POST all’endpoint con key.
+- Aggiungere test (pytest) e script di lint/format quando il codice è creato.

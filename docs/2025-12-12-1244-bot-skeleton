@@ -1,0 +1,11 @@
+Feature: implement Telegram bot skeleton (long polling) + Apps Script POST helper
+Files to modify/add:
+- src/telegram_bot/__init__.py
+- src/telegram_bot/main.py
+- src/google_sheets/__init__.py (if needed)
+- src/google_sheets/client.py
+Tests to run:
+- Manual: run bot locally `python -m src.telegram_bot.main` (requires .env).
+- Automated: pytest (when tests exist) — none yet.
+Notes:
+- Validates required fields and basic numeric checks; posts to Apps Script endpoint with key.

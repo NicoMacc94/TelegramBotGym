@@ -1,0 +1,7 @@
+Azioni eseguite:
+- Letto Progetto.txt
+- Verificate le versioni: node $(node -v), npm $(npm -v), python3 $(python3 --version | awk "{print $2}"); pip non presente.
+- Creata struttura cartelle iniziale: docs, src/, src/telegram_bot, src/google_sheets, scripts, config.
+
+Note/da fare:
+- Installare pip per usare librerie Python (es. pacchetto python3-pip).

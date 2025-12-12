@@ -1,0 +1,10 @@
+Azioni eseguite:
+- Discussa scelta stack: Python + Apps Script confermato.
+- Raccolto Google Sheet ID (1N9cq7DXIx7YiTy3_U5xMZlHqnM81lLwo3PWVPg3D1dw) e nome tab "log".
+- Verificato toolchain: manca pip; node/npm già presenti, python3 presente.
+- Nessuna creazione codice sostanziale; struttura cartelle già impostata in precedenza.
+
+Note/da fare:
+- Installare pip (es. sudo apt install python3-pip) e attivare virtualenv per il bot.
+- Serve token del bot Telegram.
+- Serve sapere come verrà deployato lo script Apps Script (Web App) e URL endpoint da chiamare.

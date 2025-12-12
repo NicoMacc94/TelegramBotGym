@@ -1,0 +1,21 @@
+Mini app per log palestra (Telegram Bot + Google Sheets)
+
+Obiettivo: realizzare una mini applicazione per registrare i log degli allenamenti in palestra, con inserimento dei dati in un “database” basato su Google Sheets.
+
+Dati da salvare per ogni entry (colonne del foglio):
+
+Scheda, Settimana, Giorno, Data, Esercizio, Serie, Ripetizioni, Peso, RPE, Note
+
+Interfaccia: inizialmente l’inserimento avviene tramite bot Telegram (comandi e/o conversazione guidata). In futuro si valuterà l’aggiunta di un form online (potenzialmente con Google Apps Script), ma non è richiesto ora.
+
+Scope della prima versione (MVP):
+
+Creare un bot Telegram e gestire l’inserimento di una nuova entry di allenamento.
+
+Collegare il bot a Google Sheets tramite Google Apps Script (o altra integrazione compatibile) per scrivere una riga nel foglio con i campi sopra.
+
+Implementare validazioni minime sui campi (es. numeri non negativi dove sensato) e gestione errori base.
+
+Non implementare ancora: aggiornamento/modifica entry, visualizzazione storico, form web.
+
+Output atteso: un flusso completo Telegram → validazione input → inserimento riga in Google Sheets.

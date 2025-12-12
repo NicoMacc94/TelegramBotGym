@@ -1,0 +1,10 @@
+Feature: initial Python setup + Apps Script plumbing plan
+Files to modify/add:
+- config/.env.example
+- requirements.txt
+- docs/apps_script_webapp.md
+- (optional later) src/telegram_bot/main.py, src/google_sheets helpers
+Tests to run:
+- Not available yet; once code exists, run `pytest` (when added) and manual bot start `python -m src.telegram_bot.main`.
+Notes:
+- Long polling for Telegram bot; Apps Script Web App with key in query.
