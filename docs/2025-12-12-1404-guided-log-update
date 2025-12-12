@@ -1,0 +1,5 @@
+Feature: adjust guided /log flow with constrained choices and peso +/- controls
+Files to modify:
+- src/telegram_bot/main.py
+Tests:
+- Manual: `python -m src.telegram_bot.main`, run /log and verify buttons (giorno 1-4, settimana 1-8, ripetizioni preset, peso +/-0.25).

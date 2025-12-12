@@ -33,3 +33,4 @@
 - Principle of least privilege: service accounts should have minimal sheet access needed.
 - Feature logs: per new feature, add a log file in `docs/` named `YYYY-MM-DD/hh:mm-**featureName**` with a short description, files to be modified, and how to run tests for that feature.
 - Feature updates: when changing an existing feature, update its corresponding log file in `docs/` (if present) before implementing changes, recording the planned modifications and test steps.
+- Before making changes, state explicitly what is and isn’t possible, how it will be implemented, and alternatives if not feasible; proceed only after user confirmation.

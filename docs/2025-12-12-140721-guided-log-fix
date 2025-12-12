@@ -1,0 +1,4 @@
+Fix: conversation handlers for buttons (settimana, ripetizioni, peso) now use CallbackQueryHandler so inline keyboard clicks advance.
+Files touched:
+- src/telegram_bot/main.py
+Test: run bot, /log, verify settimana 1-8, ripetizioni buttons, peso +/-0.25 respond.

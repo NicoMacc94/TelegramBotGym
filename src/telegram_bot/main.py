@@ -1,18 +1,25 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, date
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    ConversationHandler,
+    MessageHandler,
+    filters,
+)
 
-from google_sheets.client import AppScriptConfig, post_entry
+from ..google_sheets.client import AppScriptConfig, post_entry
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
@@ -40,6 +47,20 @@ NUMERIC_FIELDS = {
     "Peso": float,
     "RPE": float,
 }
+
+(
+    SCHEDE,
+    SETTIMANA,
+    GIORNO,
+    DATA,
+    ESERCIZIO,
+    SERIE,
+    RIPETIZIONI,
+    PESO,
+    RPE_STATE,
+    NOTE,
+    CONFIRM,
+) = range(11)
 
 
 @dataclass
@@ -125,10 +146,7 @@ def validate_payload(data: Dict[str, str]) -> List[str]:
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = (
-        "Ciao! Invia /log seguito dai campi in formato chiave=valore separati da ';'.\n"
-        "Esempio:\n"
-        "/log Scheda=A; Settimana=3; Giorno=Lun; Data=2025-12-12; "
-        "Esercizio=Panca; Serie=3; Ripetizioni=8; Peso=70; RPE=7; Note=ok"
+        "Ciao! Usa /log per inserire un allenamento con una breve procedura guidata."
     )
     await update.message.reply_text(message)
 
@@ -158,24 +176,332 @@ async def echo_unknown(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await update.message.reply_text("Comando non riconosciuto. Usa /log o /start.")
 
 
-async def run_bot(settings: Settings) -> None:
+def prompt_day_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [InlineKeyboardButton(str(i), callback_data=f"day:{i}") for i in range(1, 5)]
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+
+def prompt_confirm_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("Conferma", callback_data="confirm:yes"),
+                InlineKeyboardButton("Annulla", callback_data="confirm:no"),
+            ]
+        ]
+    )
+
+
+def reps_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [
+            InlineKeyboardButton("6", callback_data="reps:6"),
+            InlineKeyboardButton("8", callback_data="reps:8"),
+            InlineKeyboardButton("10", callback_data="reps:10"),
+            InlineKeyboardButton("12", callback_data="reps:12"),
+        ]
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+
+def rpe_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [
+            InlineKeyboardButton("0", callback_data="rpe:0"),
+            InlineKeyboardButton("1", callback_data="rpe:1"),
+            InlineKeyboardButton("2", callback_data="rpe:2"),
+            InlineKeyboardButton("3", callback_data="rpe:3"),
+            InlineKeyboardButton("4", callback_data="rpe:4"),
+        ]
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+
+def weight_keyboard(initial: float) -> InlineKeyboardMarkup:
+    display = f"{initial:.2f}"
+    buttons = [
+        [
+            InlineKeyboardButton("5", callback_data=f"weight:set:5.00:{display}"),
+            InlineKeyboardButton("10", callback_data=f"weight:set:10.00:{display}"),
+            InlineKeyboardButton("15", callback_data=f"weight:set:15.00:{display}"),
+            InlineKeyboardButton("20", callback_data=f"weight:set:20.00:{display}"),
+        ],
+        [
+            InlineKeyboardButton("-0.25", callback_data=f"weight:-0.25:{display}"),
+            InlineKeyboardButton("+0.25", callback_data=f"weight:+0.25:{display}"),
+        ],
+        [InlineKeyboardButton("Conferma peso", callback_data=f"weight:confirm:{display}")],
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+
+def note_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[InlineKeyboardButton("Skip", callback_data="note:skip")]])
+
+
+async def start_log(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["payload"] = {"RPE": "0"}  # default RPE
+    await update.message.reply_text("Scheda (es. A/B/C):")
+    return SCHEDE
+
+
+async def handle_scheda(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["payload"]["Scheda"] = update.message.text.strip()
+    await update.message.reply_text(
+        "Settimana (scegli 1-8):",
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton(str(i), callback_data=f"week:{i}") for i in range(1, 5)],
+                [InlineKeyboardButton(str(i), callback_data=f"week:{i}") for i in range(5, 9)],
+            ]
+        ),
+    )
+    return SETTIMANA
+
+
+async def handle_settimana(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, val = query.data.split(":")
+    context.user_data["payload"]["Settimana"] = val
+    await query.edit_message_text("Giorno (scegli 1-4):", reply_markup=prompt_day_keyboard())
+    return GIORNO
+
+
+async def handle_giorno(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, val = query.data.split(":")
+    context.user_data["payload"]["Giorno"] = val
+    await query.edit_message_text("Data (YYYY-MM-DD, lascia vuoto per oggi):")
+    return DATA
+
+
+async def handle_data(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = (update.message.text or "").strip()
+    if not text or text.lower() == "oggi":
+        text = date.today().isoformat()
+    try:
+        datetime.fromisoformat(text)
+    except ValueError:
+        await update.message.reply_text("Data non valida. Usa formato YYYY-MM-DD:")
+        return DATA
+    context.user_data["payload"]["Data"] = text
+    await update.message.reply_text("Esercizio:")
+    return ESERCIZIO
+
+
+async def handle_esercizio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["payload"]["Esercizio"] = update.message.text.strip()
+    await update.message.reply_text("Serie (intero >= 0):")
+    return SERIE
+
+
+async def handle_serie(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    value = update.message.text.strip()
+    try:
+        if int(value) < 0:
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text("Serie deve essere un intero >= 0. Riprova:")
+        return SERIE
+    context.user_data["payload"]["Serie"] = value
+    await update.message.reply_text("Ripetizioni (scegli):", reply_markup=reps_keyboard())
+    return RIPETIZIONI
+
+
+async def handle_ripetizioni(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        _, val = query.data.split(":")
+        context.user_data["payload"]["Ripetizioni"] = val
+        await query.edit_message_text(
+            "Peso: usa i pulsanti per +/- 0.25 o preset, poi conferma.",
+            reply_markup=weight_keyboard(initial=0.0),
+        )
+        return PESO
+    # Fallback if user types manually
+    value = update.message.text.strip()
+    try:
+        if int(value) < 0:
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text("Ripetizioni deve essere un intero >= 0. Riprova:")
+        return RIPETIZIONI
+    context.user_data["payload"]["Ripetizioni"] = value
+    await update.message.reply_text(
+        "Peso: usa i pulsanti per +/- 0.25 o preset, poi conferma.",
+        reply_markup=weight_keyboard(initial=0.0),
+    )
+    return PESO
+
+
+async def handle_peso(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    parts = query.data.split(":")
+    if parts[1] == "set":
+        new_val = float(parts[2])
+        current = float(parts[3])
+        if abs(new_val - current) < 1e-9:
+            await query.answer("Peso invariato.")
+            return PESO
+        await query.edit_message_text(
+            f"Peso: {new_val:.2f}\nUsa i pulsanti per regolare e confermare.",
+            reply_markup=weight_keyboard(initial=new_val),
+        )
+        return PESO
+    if parts[1] in {"+0.25", "-0.25"}:
+        delta = float(parts[1])
+        current = float(parts[2])
+        new_val = max(0.0, current + delta)
+        if abs(new_val - current) < 1e-9:
+            await query.answer("Peso invariato.")
+            return PESO
+        await query.edit_message_text(
+            f"Peso: {new_val:.2f}\nUsa i pulsanti per regolare e confermare.",
+            reply_markup=weight_keyboard(initial=new_val),
+        )
+        return PESO
+    if parts[1] == "confirm":
+        context.user_data["payload"]["Peso"] = parts[2]
+        await query.edit_message_text(
+            "RPE (numero, default 0 se vuoto):",
+            reply_markup=rpe_keyboard(),
+        )
+        return RPE_STATE
+    await query.edit_message_text("Peso non valido, riprova.")
+    return PESO
+
+
+async def handle_rpe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        _, val = query.data.split(":")
+        context.user_data["payload"]["RPE"] = val
+        await query.edit_message_text(
+            "Note (puoi lasciare vuoto o premi Skip):",
+            reply_markup=note_keyboard(),
+        )
+        return NOTE
+
+    value = update.message.text.strip()
+    if value:
+        try:
+            if float(value) < 0:
+                raise ValueError
+        except ValueError:
+            await update.message.reply_text("RPE deve essere un numero >= 0. Riprova:")
+            return RPE_STATE
+        context.user_data["payload"]["RPE"] = value
+    else:
+        context.user_data["payload"]["RPE"] = "0"
+    await update.message.reply_text("Note (puoi lasciare vuoto o premi Skip):", reply_markup=note_keyboard())
+    return NOTE
+
+
+def format_summary(data: Dict[str, str]) -> str:
+    lines = [f"{k}: {data.get(k, '')}" for k in REQUIRED_FIELDS]
+    return "Riepilogo:\n" + "\n".join(lines)
+
+
+async def handle_note(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        _, decision = query.data.split(":")
+        if decision == "skip":
+            context.user_data["payload"]["Note"] = ""
+        data = context.user_data["payload"]
+        await query.edit_message_text(format_summary(data), reply_markup=prompt_confirm_keyboard())
+        return CONFIRM
+
+    context.user_data["payload"]["Note"] = update.message.text.strip()
+    data = context.user_data["payload"]
+    await update.message.reply_text(format_summary(data), reply_markup=prompt_confirm_keyboard())
+    return CONFIRM
+
+
+async def handle_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    _, decision = query.data.split(":")
+    if decision == "no":
+        await query.edit_message_text("Annullato.")
+        return ConversationHandler.END
+
+    data = context.user_data.get("payload", {})
+    settings = context.bot_data["settings"]
+    app_config = AppScriptConfig(url=settings.app_script_url, key=settings.app_script_key)
+    try:
+        resp_text = await post_entry(app_config, data)
+        await query.edit_message_text(f"Inviato. Risposta: {resp_text}")
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Errore inviando a Apps Script")
+        await query.edit_message_text(f"Errore inviando al foglio: {exc}")
+    finally:
+        context.user_data.clear()
+    return ConversationHandler.END
+
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data.clear()
+    await update.message.reply_text("Operazione annullata.")
+    return ConversationHandler.END
+
+
+def run_bot(settings: Settings) -> None:
     application = (
         Application.builder()
         .token(settings.telegram_bot_token)
         .build()
     )
     application.bot_data["settings"] = settings
+
+    conv_handler = ConversationHandler(
+        entry_points=[CommandHandler("log", start_log)],
+        states={
+            SCHEDE: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_scheda)],
+            SETTIMANA: [CallbackQueryHandler(handle_settimana)],
+            GIORNO: [CallbackQueryHandler(handle_giorno)],
+            DATA: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_data)],
+            ESERCIZIO: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_esercizio)],
+            SERIE: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_serie)],
+            RIPETIZIONI: [
+                CallbackQueryHandler(handle_ripetizioni),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, handle_ripetizioni),
+            ],
+            PESO: [CallbackQueryHandler(handle_peso)],
+            RPE_STATE: [
+                CallbackQueryHandler(handle_rpe),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, handle_rpe),
+            ],
+            NOTE: [
+                CallbackQueryHandler(handle_note),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, handle_note),
+            ],
+            CONFIRM: [CallbackQueryHandler(handle_confirm)],
+        },
+        fallbacks=[CommandHandler("cancel", cancel)],
+        allow_reentry=True,
+    )
+
     application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("log", log_entry))
+    application.add_handler(conv_handler)
     application.add_handler(MessageHandler(filters.COMMAND, echo_unknown))
 
     logger.info("Avvio bot in long polling...")
-    await application.run_polling(allowed_updates=Update.ALL_TYPES)
+    # Use synchronous run_polling to let PTB manage the event loop.
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 def main() -> None:
     settings = load_settings()
-    asyncio.run(run_bot(settings))
+    run_bot(settings)
 
 
 if __name__ == "__main__":

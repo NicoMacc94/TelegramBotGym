@@ -1,0 +1,7 @@
+Feature: guided /log UI tweaks (peso presets + label, data 'oggi'/button, RPE buttons, note skip)
+Files to modify:
+- src/telegram_bot/main.py
+Tests:
+- Manual: run bot, /log, verify new buttons and behaviors.
+Updates:
+- Fix callback handling for RPE buttons and prevent duplicate peso edits causing BadRequest.

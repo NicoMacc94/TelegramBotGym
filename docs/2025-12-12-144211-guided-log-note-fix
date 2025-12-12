@@ -1,0 +1,3 @@
+Fix: note skip callback now routed correctly (ConversationHandler state NOTE handles CallbackQuery).
+File: src/telegram_bot/main.py
+Test: run bot, /log, choose note Skip button and see summary/confirm.

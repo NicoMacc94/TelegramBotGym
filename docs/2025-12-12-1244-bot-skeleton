@@ -9,3 +9,4 @@ Tests to run:
 - Automated: pytest (when tests exist) — none yet.
 Notes:
 - Validates required fields and basic numeric checks; posts to Apps Script endpoint with key.
+- Update: adjust bot runner to avoid event-loop conflicts (manual initialize/start + updater polling + idle).

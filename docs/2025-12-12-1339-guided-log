@@ -1,0 +1,7 @@
+Feature: guided /log flow in Telegram with inline/reply keyboards
+Files to modify:
+- src/telegram_bot/main.py
+Tests:
+- Manual: `python -m src.telegram_bot.main`, run /log and follow the steps.
+Notes:
+- Days selectable 1-7; RPE default 0; per-step validation and final confirmation.
