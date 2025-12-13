@@ -1,0 +1,5 @@
+Update: guided /log flow - serie buttons 1-5, weight step shows current value immediately.
+Files to modify:
+- src/telegram_bot/main.py
+Tests:
+- Manual: run bot, /log, verify serie buttons work and peso step shows 'Peso: 0.00' with preset/+/- buttons updating text.

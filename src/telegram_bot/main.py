@@ -206,6 +206,19 @@ def reps_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(buttons)
 
 
+def serie_keyboard() -> InlineKeyboardMarkup:
+    buttons = [
+        [
+            InlineKeyboardButton("1", callback_data="serie:1"),
+            InlineKeyboardButton("2", callback_data="serie:2"),
+            InlineKeyboardButton("3", callback_data="serie:3"),
+            InlineKeyboardButton("4", callback_data="serie:4"),
+            InlineKeyboardButton("5", callback_data="serie:5"),
+        ]
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+
 def rpe_keyboard() -> InlineKeyboardMarkup:
     buttons = [
         [
@@ -295,11 +308,19 @@ async def handle_data(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def handle_esercizio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["payload"]["Esercizio"] = update.message.text.strip()
-    await update.message.reply_text("Serie (intero >= 0):")
+    await update.message.reply_text("Serie (scegli 1-5):", reply_markup=serie_keyboard())
     return SERIE
 
 
 async def handle_serie(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        _, val = query.data.split(":")
+        context.user_data["payload"]["Serie"] = val
+        await query.edit_message_text("Ripetizioni (scegli):", reply_markup=reps_keyboard())
+        return RIPETIZIONI
+
     value = update.message.text.strip()
     try:
         if int(value) < 0:
@@ -319,7 +340,7 @@ async def handle_ripetizioni(update: Update, context: ContextTypes.DEFAULT_TYPE)
         _, val = query.data.split(":")
         context.user_data["payload"]["Ripetizioni"] = val
         await query.edit_message_text(
-            "Peso: usa i pulsanti per +/- 0.25 o preset, poi conferma.",
+            "Peso: 0.00\nUsa i pulsanti per +/- 0.25 o preset, poi conferma.",
             reply_markup=weight_keyboard(initial=0.0),
         )
         return PESO
@@ -333,7 +354,7 @@ async def handle_ripetizioni(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return RIPETIZIONI
     context.user_data["payload"]["Ripetizioni"] = value
     await update.message.reply_text(
-        "Peso: usa i pulsanti per +/- 0.25 o preset, poi conferma.",
+        "Peso: 0.00\nUsa i pulsanti per +/- 0.25 o preset, poi conferma.",
         reply_markup=weight_keyboard(initial=0.0),
     )
     return PESO
@@ -470,7 +491,10 @@ def run_bot(settings: Settings) -> None:
             GIORNO: [CallbackQueryHandler(handle_giorno)],
             DATA: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_data)],
             ESERCIZIO: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_esercizio)],
-            SERIE: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_serie)],
+            SERIE: [
+                CallbackQueryHandler(handle_serie),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, handle_serie),
+            ],
             RIPETIZIONI: [
                 CallbackQueryHandler(handle_ripetizioni),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, handle_ripetizioni),

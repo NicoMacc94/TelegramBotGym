@@ -1,0 +1,12 @@
+Azioni eseguite:
+- Aggiornato flusso /log: serie via bottoni 1-5; peso mostra subito il valore (0.00) con preset 5/10/15/20 e +/-0.25; bottoni e callback per RPE 0-4; skip note gestito.
+- Gestiti callback corretti per serie, peso, note e RPE per evitare blocchi/BadRequest.
+- Aggiornato AGENTS.md con regola: aggiungere log in docs dopo ogni implementazione/modifica.
+
+File toccati:
+- src/telegram_bot/main.py
+- AGENTS.md
+- docs/* log update
+
+Test:
+- Manuale: /log con selezione serie, ripetizioni, peso (preset e +/-0.25), RPE bottoni, Note Skip → invio OK.
